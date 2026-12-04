@@ -24,6 +24,18 @@ $max-power-of-two: 8; // max x where 2**x is max s, 8 means max number of teams 
   padding: .15rem 1.25rem;
 }
 
+// The collapsed row's frame used to be an inset border on the header button,
+// while the expanded body had no border at all: the open card read as a
+// detached borderless panel and the two frames didn't line up (issue #42).
+// One continuous frame on the card instead; the header keeps a divider line.
+.card.tourney {
+  border: 1px solid $color-primary;
+
+  > .card-header {
+    border-bottom: 1px solid $color-primary;
+  }
+}
+
 @function pow($number, $exponent) {
   $value: 1;
   @if $exponent > 0 {
