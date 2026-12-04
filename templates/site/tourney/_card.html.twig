@@ -40,7 +40,7 @@
     {% set TourneyStage = enum('\\App\\Entity\\TourneyStage') %}
     <div class="card-header">
         <h4 class="mb-0">
-        <button class="btn border border-primary btn-block d-flex justify-content-between align-items-center" type="button" data-toggle="collapse" data-target="#collapse-{{ tourney.id }}">
+        <button class="btn btn-block d-flex justify-content-between align-items-center" type="button" data-toggle="collapse" data-target="#collapse-{{ tourney.id }}">
             {{ tourney.name }}
             <span class="statusbar">
             {% if registered %}
