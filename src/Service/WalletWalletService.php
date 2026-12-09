@@ -49,7 +49,7 @@ class WalletWalletService
         $payload = [
             'barcodeValue' => $code,
             'barcodeFormat' => 'QR',
-            'logoText' => 'DoT-LAN 2k26 - Ticket',
+            'logoText' => 'lastLAN - Ticket',
             'organizationName' => $organization,
             'colorPreset' => 'dark',
             'expirationDays' => 7,
@@ -72,7 +72,7 @@ class WalletWalletService
             $payload['locations'] = [[
                 'latitude' => $coordinates[0],
                 'longitude' => $coordinates[1],
-                'relevantText' => 'Willkommen zur DoT-LAN 2k26!',
+                'relevantText' => 'Willkommen zur lastLAN!',
             ]];
         }
 
