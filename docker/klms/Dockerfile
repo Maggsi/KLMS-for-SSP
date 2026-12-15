@@ -87,6 +87,10 @@ COPY docker/klms/php.ini /usr/local/etc/php/conf.d/99-perf.ini
 # session upload progress — see docker/klms/security.ini for what it does and
 # what it does NOT do. Applies to both tiers (web + worker) via conf.d.
 COPY docker/klms/security.ini /usr/local/etc/php/conf.d/99-security.ini
+# Gallery upload sizes (upload_max_filesize/post_max_size) — the deliberate
+# exception to the 8M default the security.ini comment references. See
+# docker/klms/uploads.ini for why and how large.
+COPY docker/klms/uploads.ini /usr/local/etc/php/conf.d/99-uploads.ini
 # Cheap in-image DB-reachability probe for the healthchecks (see docker/hcdb.php).
 COPY docker/hcdb.php /hcdb.php
 RUN chmod +x /klms-entrypoint.sh
