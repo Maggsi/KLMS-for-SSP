@@ -365,29 +365,92 @@ class GalleryBulkUpload {
         this.uploadBtn.disabled = true;
         this.clearBtn.disabled = true;
 
-        const formData = new FormData();
-        formData.append('event', eventName);
-        
-        this.selectedFiles.forEach((file) => {
-            formData.append('images[]', file);
-        });
+        this._uploadInBatches(eventName);
+    }
 
-        // Show indeterminate progress
-        this.progressBar.classList.add('progress-bar-striped', 'progress-bar-animated');
-        this.progressBar.style.width = '100%';
-        this.progressText.textContent = `${this.selectedFiles.length} Bilder werden hochgeladen...`;
+    // Split the selection into size-capped batches and POST them one by one.
+    // A single giant FormData POST dies at PHP's post_max_size (32M — see
+    // docker/klms/uploads.ini; the upload itself cannot stream past it), which
+    // used to break every multi-MB gallery batch. Batching client-side means
+    // hundreds of photos upload fine, and the server endpoint keeps receiving
+    // the same bulk-upload payload shape, just smaller.
+    static BATCH_BYTE_BUDGET = 16 * 1024 * 1024; // stay well under post_max_size 32M
 
-        // Get upload URL from window object or form action
+    _makeBatches() {
+        const batches = [];
+        let current = [];
+        let currentSize = 0;
+        for (const file of this.selectedFiles) {
+            const oversized = file.size > GalleryBulkUpload.BATCH_BYTE_BUDGET;
+            // A single file over the budget must go alone (still capped
+            // server-side by upload_max_filesize 22M / app validation 20M).
+            if (current.length > 0 && (oversized || currentSize + file.size > GalleryBulkUpload.BATCH_BYTE_BUDGET)) {
+                batches.push(current);
+                current = [];
+                currentSize = 0;
+            }
+            current.push(file);
+            currentSize += file.size;
+        }
+        if (current.length > 0) {
+            batches.push(current);
+        }
+        return batches;
+    }
+
+    async _uploadInBatches(eventName) {
+        const batches = this._makeBatches();
         const uploadUrl = window.galleryBulkUploadUrl || this.form.action;
+        const total = this.selectedFiles.length;
+        let done = 0;
+        let uploaded = 0;
+        const errors = [];
+        let transportFailures = 0;
 
-        // Start upload
-        fetch(uploadUrl, {
-            method: 'POST',
-            body: formData
-        })
-        .then(response => response.json())
-        .then(data => this.handleUploadResponse(data))
-        .catch(error => this.handleUploadError(error));
+        // Determinate progress now that batches report back individually.
+        this.progressBar.classList.remove('progress-bar-striped', 'progress-bar-animated');
+        this.progressBar.style.width = '0%';
+
+        for (let i = 0; i < batches.length; i++) {
+            const batch = batches[i];
+            this.progressText.textContent =
+                `Bild ${done + 1}–${done + batch.length} von ${total} werden hochgeladen...`;
+
+            const formData = new FormData();
+            formData.append('event', eventName);
+            batch.forEach((file) => formData.append('images[]', file));
+
+            try {
+                const response = await fetch(uploadUrl, { method: 'POST', body: formData });
+                let data;
+                try {
+                    data = await response.json();
+                } catch (_) {
+                    data = null; // non-JSON (PHP 500 page, limit blown anyway)
+                }
+                if (data && data.success) {
+                    uploaded += data.uploaded || 0;
+                    (data.errors || []).forEach((err) => errors.push(err));
+                } else {
+                    transportFailures += batch.length;
+                    errors.push((data && data.error) || `Stapel ${i + 1}: Upload fehlgeschlagen`);
+                }
+            } catch (error) {
+                console.error('Upload error:', error);
+                transportFailures += batch.length;
+                errors.push(`Stapel ${i + 1}: Netzwerkfehler`);
+            }
+
+            done += batch.length;
+            this.progressBar.style.width = Math.round((done / total) * 100) + '%';
+        }
+
+        this.handleUploadResponse({
+            success: uploaded > 0,
+            uploaded,
+            errors,
+            failed: transportFailures,
+        });
     }
 
     handleUploadResponse(data) {
@@ -438,20 +501,6 @@ class GalleryBulkUpload {
         
         this.uploadResults.innerHTML = resultHtml;
         this.uploadResults.style.display = 'block';
-    }
-
-    handleUploadError(error) {
-        console.error('Upload error:', error);
-        
-        this.uploadResults.innerHTML = `
-            <div class="alert alert-danger">
-                <i class="fas fa-times-circle me-2"></i>
-                <strong>Fehler:</strong> Upload fehlgeschlagen
-            </div>
-        `;
-        this.uploadResults.style.display = 'block';
-        this.uploadBtn.disabled = false;
-        this.clearBtn.disabled = false;
     }
 }
 
